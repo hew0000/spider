@@ -1,0 +1,128 @@
+{
+  "schema_version": "0.4",
+  "domain": "sevenrooms.com",
+  "tool_prefix": "sevenrooms",
+  "base_url": "https://www.sevenrooms.com",
+  "blocked_signals": [
+    "status:403",
+    "body_contains:cf-challenge"
+  ],
+  "changed_signals": [],
+  "provenance": {
+    "mapped_at": "2026-12-14T23:00:00Z",
+    "source": "hand_written from the public reservation widget (sevenrooms.com/explore/<venue>/reservations/create/search), its availability/widget/range request",
+    "mapper_version": "hand"
+  },
+  "connect_providers": [],
+  "defaults": {
+    "tier": "http",
+    "auth_provider": null,
+    "headers": {
+      "accept": "application/json"
+    },
+    "timeout_ms": 10000,
+    "cache_ttl_s": 120,
+    "rate_limit_per_min": 30
+  },
+  "actions": [
+    {
+      "name": "search_table_availability",
+      "description": "Restaurant table availability on SevenRooms (e.g. Dishoom Edinburgh). Give the venue's SevenRooms slug (from its booking link sevenrooms.com/explore/<slug>/reservations/..., e.g. dishoomedinburgh), a date, the party size and a preferred time; returns the bookable times within the window around that time. Each result: time (HH:MM), datetime, duration_min, area_id (seating area, null = any), description (the slot's public label, e.g. Breakfast), requires_credit_card, cost (deposit or prepayment per booking, 0 if none), cancellation_policy and covers_remaining. Times shown only as 'request' (waitlist) are left out. Read only; it never books.",
+      "kind": "read",
+      "spends": false,
+      "idempotent": true,
+      "requires_confirmation": false,
+      "params": {
+        "venue": {
+          "type": "string",
+          "required": true,
+          "description": "SevenRooms venue slug, e.g. dishoomedinburgh",
+          "example": "dishoomedinburgh"
+        },
+        "date": {
+          "type": "string",
+          "required": true,
+          "description": "Date of the visit, YYYY-MM-DD",
+          "example": "2026-12-19"
+        },
+        "party_size": {
+          "type": "integer",
+          "required": true,
+          "description": "Number of people",
+          "example": 2
+        },
+        "time": {
+          "type": "string",
+          "required": false,
+          "default": "19:00",
+          "description": "Preferred time, HH:MM (24h)"
+        },
+        "window": {
+          "type": "integer",
+          "required": false,
+          "default": 8,
+          "description": "Search window around the time, in 15-minute steps each side (8 = +/- 2 hours, 16 = +/- 4 hours)"
+        }
+      },
+      "steps": [
+        {
+          "id": "search",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api-yoa/availability/widget/range",
+            "query": {
+              "venue": "{{params.venue}}",
+              "time_slot": "{{params.time}}",
+              "party_size": "{{params.party_size}}",
+              "halo_size_interval": "{{params.window}}",
+              "start_date": "{{params.date}}",
+              "num_days": "1",
+              "channel": "SEVENROOMS_WIDGET"
+            }
+          },
+          "expect": {
+            "status": [
+              200
+            ],
+            "content_type": "json",
+            "paths": [
+              "$.data.availability"
+            ]
+          },
+          "extract": {
+            "slots": {
+              "from": "body",
+              "type": "jsonpath",
+              "expr": "$.data.availability.*[*].times[?(@.type == \"book\")]"
+            }
+          }
+        }
+      ],
+      "output": {
+        "from": "steps.search.slots",
+        "fields": {
+          "time": "$.time",
+          "datetime": "$.time_iso",
+          "duration_min": "$.duration",
+          "area_id": "$.access_seating_area_id",
+          "description": "$.public_time_slot_description",
+          "requires_credit_card": "$.require_credit_card",
+          "cost": "$.cost",
+          "cancellation_policy": "$.cancellation_policy",
+          "covers_remaining": "$.pacing_covers_remaining"
+        }
+      },
+      "examples": [
+        {
+          "params": {
+            "venue": "dishoomedinburgh",
+            "date": "2027-02-17",
+            "party_size": 2,
+            "time": "13:00"
+          },
+          "min_items": 1
+        }
+      ]
+    }
+  ]
+}

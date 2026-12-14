@@ -16,6 +16,8 @@ this repository.
 |---|---|---|
 | `cards/linkedin.com.json` | Reads: `search_companies`, `search_people`, `search_jobs`, `search_posts`, `get_profile`, `get_profile_education`, `get_profile_experience`, `get_company`, `get_me`. Writes: `follow_company`, `send_connection_request`, `start_conversation` | Your LinkedIn account |
 | `cards/amazon.co.uk.json` | Reads: `search_products` (title and link), `get_product_details` (title) | None |
+| `cards/resdiary.com.json` | Read: `search_table_availability` (venue microsite name, date, party size → bookable times, leave time, fee, offer id). Hand-written from ResDiary's public booking widget, 2026-12-14 | None |
+| `cards/sevenrooms.com.json` | Read: `search_table_availability` (venue slug, date, party size, time, window → bookable times, duration, card/deposit rules). Hand-written from SevenRooms' public widget, 2026-12-14 | None |
 | `tests/sites/fixture_site.json` | 21 actions on the demo shop, one for each runtime case | `demo` / `demo-password` |
 
 Load them when you start the gateway (each is saved as a new version only if it changed):

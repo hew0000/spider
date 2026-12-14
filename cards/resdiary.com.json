@@ -1,0 +1,115 @@
+{
+  "schema_version": "0.4",
+  "domain": "resdiary.com",
+  "tool_prefix": "resdiary",
+  "base_url": "https://booking.resdiary.com",
+  "blocked_signals": [
+    "status:403",
+    "body_contains:cf-challenge"
+  ],
+  "changed_signals": [],
+  "provenance": {
+    "mapped_at": "2026-12-14T23:00:00Z",
+    "source": "hand_written from the public booking widget (booking.resdiary.com/widget/Standard/<venue>/<id>), its AvailabilitySearch request",
+    "mapper_version": "hand"
+  },
+  "connect_providers": [],
+  "defaults": {
+    "tier": "http",
+    "auth_provider": null,
+    "headers": {
+      "accept": "application/json"
+    },
+    "timeout_ms": 10000,
+    "cache_ttl_s": 120,
+    "rate_limit_per_min": 30
+  },
+  "actions": [
+    {
+      "name": "search_table_availability",
+      "description": "Restaurant table availability on ResDiary (used by many UK and Edinburgh restaurants, e.g. Restaurant Martin Wishart, Dine, Wedgwood). Give the venue's ResDiary microsite name (the part after /widget/Standard/ in its booking link, e.g. RestaurantMartinWishart), a date and the party size; returns every bookable time that day. Each result: time (ISO local date-time), leave_time (when the table must be returned), has_standard_availability (bookable without choosing a menu/offer), standard_fee (deposit or fee for a standard booking, 0 if none), promotion_id and promotion_fee (the first menu or offer the slot can be booked under, if any). Read only; it never books.",
+      "kind": "read",
+      "spends": false,
+      "idempotent": true,
+      "requires_confirmation": false,
+      "params": {
+        "venue": {
+          "type": "string",
+          "required": true,
+          "description": "ResDiary microsite name of the restaurant, e.g. RestaurantMartinWishart, Dine, WedgwoodTheRestaurant",
+          "example": "RestaurantMartinWishart"
+        },
+        "date": {
+          "type": "string",
+          "required": true,
+          "description": "Date of the visit, YYYY-MM-DD",
+          "example": "2026-12-19"
+        },
+        "party_size": {
+          "type": "integer",
+          "required": true,
+          "description": "Number of people (covers)",
+          "example": 2
+        },
+        "channel": {
+          "type": "string",
+          "required": false,
+          "default": "ONLINE",
+          "description": "Booking channel; ONLINE is what the public widget uses"
+        }
+      },
+      "steps": [
+        {
+          "id": "search",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/Restaurant/{{params.venue | urlencode}}/AvailabilitySearch",
+            "query": {
+              "date": "{{params.date}}",
+              "covers": "{{params.party_size}}",
+              "channelCode": "{{params.channel}}",
+              "availabilityType": "Reservation"
+            }
+          },
+          "expect": {
+            "status": [
+              200
+            ],
+            "content_type": "json",
+            "paths": [
+              "$.TimeSlots"
+            ]
+          },
+          "extract": {
+            "slots": {
+              "from": "body",
+              "type": "jsonpath",
+              "expr": "$.TimeSlots[*]"
+            }
+          }
+        }
+      ],
+      "output": {
+        "from": "steps.search.slots",
+        "fields": {
+          "time": "$.TimeSlot",
+          "leave_time": "$.LeaveTime",
+          "has_standard_availability": "$.HasStandardAvailability",
+          "standard_fee": "$.StandardAvailabilityFeeAmount",
+          "promotion_id": "$.AvailablePromotions[0].Id",
+          "promotion_fee": "$.AvailablePromotions[0].FeeAmount"
+        }
+      },
+      "examples": [
+        {
+          "params": {
+            "venue": "Dine",
+            "date": "2027-02-18",
+            "party_size": 2
+          },
+          "min_items": 1
+        }
+      ]
+    }
+  ]
+}
